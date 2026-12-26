@@ -43,6 +43,7 @@
 #include "video_core/vulkan_common/vulkan_address_map.h"
 #include "video_core/vulkan_common/vulkan_debug_callback.h"
 #include "video_core/vulkan_common/vulkan_device.h"
+#include "video_core/vulkan_common/xess_runtime.h"
 #include "video_core/vulkan_common/vulkan_instance.h"
 #include "video_core/vulkan_common/vulkan_library.h"
 #include "video_core/vulkan_common/vulkan_memory_allocator.h"
@@ -165,6 +166,16 @@ VkPhysicalDevice SelectPhysicalDevice(const vk::Instance& instance) {
 
 Device CreateDevice(const vk::Instance& instance, const vk::InstanceDispatch& dld, VkSurfaceKHR surface) {
     const vk::PhysicalDevice physical_device(SelectPhysicalDevice(instance), dld);
+    try {
+        return Device(*instance, physical_device, surface, dld);
+    } catch (const vk::Exception& error) {
+        if (!XeSS::IsAvailable()) {
+            throw;
+        }
+        // XeSS is optional: a driver that refuses its extensions or features still runs the game.
+        LOG_WARNING(Render_Vulkan, "Vulkan device creation failed with XeSS ({})", error.what());
+        XeSS::Disable("the Vulkan device could not be created with its requirements");
+    }
     return Device(*instance, physical_device, surface, dld);
 }
 

@@ -20,7 +20,7 @@ namespace {
 constexpr std::array<u64, 5> calls_order{{2, 0, 1, 4, 3}};
 std::array<s64, 5> delays{};
 std::bitset<5> callbacks_ran_flags;
-u64 expected_callback = 0;
+[[maybe_unused]] u64 expected_callback = 0;
 
 template <unsigned int IDX>
 std::optional<std::chrono::nanoseconds> HostCallbackTemplate(s64 time,

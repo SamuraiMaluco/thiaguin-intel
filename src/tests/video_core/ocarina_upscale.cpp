@@ -28,6 +28,27 @@ TEST_CASE("OoT temporal backend selection is opt-in and vendor neutral", "[video
     CHECK(SelectOcarinaUpscaler(false, true, false, true, "") == Fsr);
     CHECK(SelectOcarinaUpscaler(false, true, true, true, "") == Dlss);
     CHECK(SelectOcarinaUpscaler(false, true, false, true, "native") == Native);
+    CHECK(SelectOcarinaUpscaler(false, false, false, false, "", false, true, true) == Xess);
+    CHECK(SelectOcarinaUpscaler(true, true, true, false, "", false, true, true) == Dlss);
+    CHECK(SelectOcarinaUpscaler(false, false, false, false, "xess", false, false, true) == Xess);
+    CHECK(SelectOcarinaUpscaler(false, false, false, false, "xess") == Fsr);
+    CHECK(SelectOcarinaUpscaler(false, false, false, false, "", false, true, false) == Fsr);
+    CHECK(SelectOcarinaUpscaler(false, true, false, false, "dlss", false, true, true) == Native);
+}
+
+TEST_CASE("OoT XeSS runtime request follows backend selection and override", "[video_core][ocarina]") {
+    using Setting = Settings::OcarinaUpscaler;
+    using VideoCommon::IsOcarinaXeSSRequested;
+    CHECK(IsOcarinaXeSSRequested(Setting::Legacy, false, "xess"));
+    CHECK(IsOcarinaXeSSRequested(Setting::Legacy, true, ""));
+    CHECK_FALSE(IsOcarinaXeSSRequested(Setting::Legacy, true, "native"));
+    CHECK_FALSE(IsOcarinaXeSSRequested(Setting::Legacy, true, "fsr"));
+    CHECK_FALSE(IsOcarinaXeSSRequested(Setting::Legacy, true, "dlss"));
+    CHECK_FALSE(IsOcarinaXeSSRequested(Setting::Xess, false, "dlss"));
+    CHECK_FALSE(IsOcarinaXeSSRequested(Setting::Xess, false, "fsr"));
+    CHECK_FALSE(IsOcarinaXeSSRequested(Setting::Xess, false, "native"));
+    CHECK_FALSE(IsOcarinaXeSSRequested(Setting::Fsr, true, "xess"));
+    CHECK_FALSE(IsOcarinaXeSSRequested(Setting::Off, true, "xess"));
 }
 
 TEST_CASE("OoT keeps No sharpening on every frame at a resolution other than 1x",
@@ -63,6 +84,7 @@ TEST_CASE("OoT FSR texture LOD bias follows the upscaler, the console mode and f
     using VideoCommon::OcarinaFsrLodBias;
     CHECK(OcarinaFsrLodBias(Fsr) == -1.58f);
     CHECK(OcarinaFsrLodBias(Dlss) == 0.0f);
+    CHECK(OcarinaFsrLodBias(Xess) == 0.0f);
     CHECK(OcarinaFsrLodBias(Native) == 0.0f);
     CHECK(KeepOcarinaFsrLodBias(true, false, false));
     CHECK_FALSE(KeepOcarinaFsrLodBias(false, false, false));
@@ -170,4 +192,30 @@ TEST_CASE("OoT upscale passes to a 16:9 target take the same scenes as before",
         CHECK(taken > 0);
         CHECK(different == 0);
     }
+}
+
+TEST_CASE("OoT explicit upscaler choice falls back from XeSS to FSR to the game's pass",
+          "[video_core][ocarina][xess]") {
+    using enum VideoCommon::OcarinaUpscaleBackend;
+    using Settings::OcarinaUpscaler;
+    using VideoCommon::SelectExplicitOcarinaUpscaler;
+    // selection, resolution_scaled, xess_available, fsr_available
+    CHECK(SelectExplicitOcarinaUpscaler(OcarinaUpscaler::Xess, false, true, true) == Xess);
+    CHECK(SelectExplicitOcarinaUpscaler(OcarinaUpscaler::Xess, false, false, true) == Fsr);
+    CHECK(SelectExplicitOcarinaUpscaler(OcarinaUpscaler::Xess, false, false, false) == Native);
+    CHECK(SelectExplicitOcarinaUpscaler(OcarinaUpscaler::Fsr, false, true, true) == Fsr);
+    CHECK(SelectExplicitOcarinaUpscaler(OcarinaUpscaler::Fsr, false, true, false) == Native);
+    CHECK(SelectExplicitOcarinaUpscaler(OcarinaUpscaler::Off, false, true, true) == Native);
+    CHECK_FALSE(SelectExplicitOcarinaUpscaler(OcarinaUpscaler::Legacy, false, true, true));
+    // At a resolution other than 1x every frame would be refused (#3963).
+    CHECK(SelectExplicitOcarinaUpscaler(OcarinaUpscaler::Xess, true, true, true) == Native);
+    CHECK(SelectExplicitOcarinaUpscaler(OcarinaUpscaler::Fsr, true, true, true) == Native);
+}
+
+TEST_CASE("OoT padded scenes are taken by every temporal backend", "[video_core][ocarina][xess]") {
+    using enum VideoCommon::OcarinaUpscaleBackend;
+    CHECK(VideoCommon::OcarinaBackendTakesPadding(Dlss));
+    CHECK(VideoCommon::OcarinaBackendTakesPadding(Fsr));
+    CHECK(VideoCommon::OcarinaBackendTakesPadding(Xess));
+    CHECK_FALSE(VideoCommon::OcarinaBackendTakesPadding(Native));
 }

@@ -3,13 +3,39 @@
 
 #pragma once
 
+#include <optional>
 #include <string_view>
 
 #include "common/common_types.h"
+#include "common/settings_enums.h"
 
 namespace VideoCommon {
 
-enum class OcarinaUpscaleBackend { Native, Fsr, Dlss };
+enum class OcarinaUpscaleBackend { Native, Fsr, Dlss, Xess };
+
+constexpr bool IsOcarinaXeSSRequested(Settings::OcarinaUpscaler selection,
+                                      bool legacy_xess_enabled,
+                                      std::string_view replacement_override) {
+    if (replacement_override == "native") {
+        return false;
+    }
+    switch (selection) {
+    case Settings::OcarinaUpscaler::Xess:
+        return replacement_override != "fsr" && replacement_override != "dlss";
+    case Settings::OcarinaUpscaler::Legacy:
+        if (replacement_override == "xess") {
+            return true;
+        }
+        if (replacement_override == "fsr" || replacement_override == "dlss") {
+            return false;
+        }
+        return legacy_xess_enabled;
+    case Settings::OcarinaUpscaler::Fsr:
+    case Settings::OcarinaUpscaler::Off:
+        return false;
+    }
+    return false;
+}
 
 /// The game's output passes the temporal upscaler can replace.
 enum class OcarinaUpscalePass {
@@ -73,6 +99,28 @@ constexpr bool OcarinaUpscaleSizesMatch(OcarinaUpscalePass pass, bool full_size_
     return target_width == scene_width * 4 / 3 && target_height == scene_height * 4 / 3;
 }
 
+/// The backend an explicit choice in the settings runs, with its fallback: XeSS, then FSR, then the
+/// game's own pass. nullopt leaves the choice to SelectOcarinaUpscaler.
+/// resolution_scaled: as in SelectOcarinaUpscaler; the refusal holds for an explicit choice too.
+constexpr std::optional<OcarinaUpscaleBackend> SelectExplicitOcarinaUpscaler(
+    Settings::OcarinaUpscaler selection, bool resolution_scaled, bool xess_available,
+    bool fsr_available) {
+    if (selection == Settings::OcarinaUpscaler::Legacy) {
+        return std::nullopt;
+    }
+    if (resolution_scaled || selection == Settings::OcarinaUpscaler::Off || !fsr_available) {
+        return OcarinaUpscaleBackend::Native;
+    }
+    return selection == Settings::OcarinaUpscaler::Xess && xess_available
+               ? OcarinaUpscaleBackend::Xess
+               : OcarinaUpscaleBackend::Fsr;
+}
+
+/// Whether a backend takes a scene drawn into a slightly larger image (Scale87).
+constexpr bool OcarinaBackendTakesPadding(OcarinaUpscaleBackend backend) {
+    return backend != OcarinaUpscaleBackend::Native;
+}
+
 /// render_scaled: a DLSS render-scale patch shrank the scene to a size FSR 3.1 takes, so FSR 3.1
 /// reconstructs it when DLSS can't run.
 /// resolution_scaled: the resolution setting is not 1x. The upscaler refuses the rescaled scene on
@@ -80,15 +128,28 @@ constexpr bool OcarinaUpscaleSizesMatch(OcarinaUpscalePass pass, bool full_size_
 constexpr OcarinaUpscaleBackend SelectOcarinaUpscaler(bool fsr_enabled, bool dlss_enabled,
                                                     bool dlss_available, bool render_scaled,
                                                     std::string_view override,
-                                                    bool resolution_scaled = false) {
+                                                    bool resolution_scaled = false,
+                                                    bool xess_enabled = false,
+                                                    bool xess_available = false) {
     if (resolution_scaled || override == "native") {
         return OcarinaUpscaleBackend::Native;
     }
     if (override == "fsr") {
         return OcarinaUpscaleBackend::Fsr;
     }
-    if ((dlss_enabled || override == "dlss") && dlss_available) {
+    if (override == "xess") {
+        return xess_available ? OcarinaUpscaleBackend::Xess : OcarinaUpscaleBackend::Fsr;
+    }
+    if (override == "dlss") {
+        return dlss_available ? OcarinaUpscaleBackend::Dlss
+                              : (fsr_enabled || render_scaled ? OcarinaUpscaleBackend::Fsr
+                                                              : OcarinaUpscaleBackend::Native);
+    }
+    if (dlss_enabled && dlss_available) {
         return OcarinaUpscaleBackend::Dlss;
+    }
+    if (xess_enabled) {
+        return xess_available ? OcarinaUpscaleBackend::Xess : OcarinaUpscaleBackend::Fsr;
     }
     return fsr_enabled || render_scaled ? OcarinaUpscaleBackend::Fsr
                                         : OcarinaUpscaleBackend::Native;

@@ -37,6 +37,7 @@
 #include "shader_recompiler/typeless_read_format.h"
 
 #include <atomic>
+#include "video_core/xess_policy.h"
 #include "video_core/gpu_logging/gpu_logging.h"
 #include "video_core/nx2.h"
 #include "video_core/nx2_stutter_trace.h"
@@ -6569,8 +6570,17 @@ void CustomBorderColorBudget::Release() noexcept {
 f32 TextureCacheRuntime::OcarinaFsrLodBias() {
     if (!ocarina_fsr_lod_bias) {
         const bool ocarina = Settings::GetCurrentProgramID() == 0x0400486024DEC000ULL;
-        ocarina_fsr_lod_bias =
-            ocarina ? VideoCommon::OcarinaFsrLodBias(ResolveOcarinaUpscaler(device)) : 0.0f;
+        const auto backend = ocarina ? ResolveOcarinaUpscaler(device)
+                                     : VideoCommon::OcarinaUpscaleBackend::Native;
+        ocarina_fsr_lod_bias = VideoCommon::OcarinaFsrLodBias(backend);
+        if (backend == VideoCommon::OcarinaUpscaleBackend::Xess) {
+            // Samplers outlive a window resize, so only a fixed output size has a bias; the
+            // window-sized modes keep the game's own (0x0 below).
+            const auto render = Settings::OcarinaRenderInputResolution();
+            const auto output = Settings::OcarinaUpscaleOutputResolution(0, 0);
+            ocarina_fsr_lod_bias =
+                VideoCommon::XeSS::TextureLodBias(render.height, output.height);
+        }
     }
     return *ocarina_fsr_lod_bias;
 }

@@ -55,6 +55,10 @@ inline constexpr std::array FILES{
 /// outside Windows.
 [[nodiscard]] bool IsSignedByAmd(const std::filesystem::path& path);
 
+/// Whether a file carries a valid Authenticode signature whose certificate names `signer`. Always
+/// false outside Windows.
+[[nodiscard]] bool IsSignedBy(const std::filesystem::path& path, std::wstring_view signer);
+
 /// Whether a file has the pinned SHA-256. Always false outside Windows.
 [[nodiscard]] bool HasSha256(const std::filesystem::path& path, std::string_view sha256);
 

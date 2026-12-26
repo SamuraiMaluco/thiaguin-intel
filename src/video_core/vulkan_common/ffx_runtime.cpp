@@ -44,6 +44,10 @@ bool FilesPresent() {
 #ifdef _WIN32
 
 bool IsSignedByAmd(const std::filesystem::path& path) {
+    return IsSignedBy(path, L"Advanced Micro Devices");
+}
+
+bool IsSignedBy(const std::filesystem::path& path, std::wstring_view signer_name) {
     const std::wstring file_path = std::filesystem::absolute(path).wstring();
     WINTRUST_FILE_INFO file{};
     file.cbStruct = sizeof(file);
@@ -67,7 +71,7 @@ bool IsSignedByAmd(const std::filesystem::path& path) {
         valid = cert &&
                 CertGetNameStringW(cert->pCert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, nullptr, name,
                                    static_cast<DWORD>(std::size(name))) > 1 &&
-                std::wstring_view{name} == L"Advanced Micro Devices";
+                std::wstring_view{name} == signer_name;
     }
     data.dwStateAction = WTD_STATEACTION_CLOSE;
     WinVerifyTrust(nullptr, &action, &data);
@@ -198,6 +202,10 @@ std::shared_ptr<const Api> Acquire() {
 #else
 
 bool IsSignedByAmd(const std::filesystem::path&) {
+    return false;
+}
+
+bool IsSignedBy(const std::filesystem::path&, std::wstring_view) {
     return false;
 }
 
