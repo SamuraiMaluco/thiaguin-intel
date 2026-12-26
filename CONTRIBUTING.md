@@ -1,22 +1,40 @@
-# Contributing
+## THIAGUIN-INTEL — Intel XeSS and Arc B580 improvements
 
-Lichii is developed in this fork. Open issues and pull requests on
-[zortos293/Lichii](https://github.com/zortos293/Lichii).
+Hi everyone! I'm Thiaguin, and I'd like to share my contribution to the Lichii emulator.
 
-See the [build guide](docs/Build.md) for your platform and the
-[coding guidelines](docs/Coding.md) for technical guidance. Keep changes focused,
-describe what you tested, and distinguish build checks from gameplay testing.
+This project builds upon the existing XeSS work from #1814, with additional changes intended to improve compatibility, stability, and performance on Intel Arc GPUs.
 
-Submit only code and assets you have permission to share. Do not include games, firmware,
-decryption keys, console credentials, extracted shaders or other proprietary data in commits,
-issues or pull requests. Use synthetic test fixtures and document their provenance. Game-specific
-patches need a clear account of which bytes are original work and which came from another source.
+### Changes
 
-Keep reports focused on reproducible behavior. Do not link to unauthorized downloads or promote
-leaked or pre-release copies. Do not attach bug bundles, GPU traces, shader or pipeline caches,
-or memory dumps publicly; ask a maintainer for handling instructions first. Review plain-text
-logs for personal information and credentials before posting.
+- Intel XeSS Super Resolution integration.
+- Vulkan compatibility and synchronization improvements.
+- XeSS quality preset handling.
+- Upscaler initialization and fallback handling.
+- Camera motion and texture LOD adjustments.
+- Windows compilation compatibility fixes.
+- Additional XeSS policy tests and technical documentation.
 
-Keep applicable copyright notices and third-party license notices when modifying or porting code.
-Original copyright notices and third-party licenses remain in effect. See
-[LICENSE.txt](LICENSE.txt) for the project's license.
+### Development environment
+
+- GPU: Intel Arc B580 12 GB
+- Operating system: Windows
+- Graphics API: Vulkan
+- Compiler: Clang-cl
+- Build configuration: Release
+
+### Validation
+
+- [x] Windows Release compilation successful.
+- [x] Ocarina of Time Remake launched and played successfully.
+- [ ] Confirm active XeSS execution through runtime logs.
+- [ ] Complete Windows test suite validation.
+- [ ] Complete performance and frametime benchmarks.
+- [ ] Review compatibility with the latest upstream changes.
+
+### Credits
+
+This contribution builds upon the original XeSS implementation developed by @nahianabir and the work of the Lichii development team.
+
+I would appreciate feedback and guidance on how best to incorporate these improvements into the existing XeSS contribution without duplicating development efforts.
+
+Thank you for your amazing work on Lichii!
